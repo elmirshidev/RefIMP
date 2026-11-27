@@ -1,0 +1,6 @@
+program(m, n) {
+    let p = new(m);
+    let q = p;
+    q := !q + n;
+    return !p;
+}

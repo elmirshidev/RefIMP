@@ -1,0 +1,183 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{booktabs,tabularx}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{multicol}
+\geometry{margin=19mm,top=19mm,bottom=19mm}
+\definecolor{navy}{HTML}{16314B}
+\definecolor{accent}{HTML}{0E7490}
+\definecolor{light}{HTML}{F1F5F9}
+\definecolor{dim}{HTML}{4B5563}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
+\titleformat{\section}{\normalfont\large\bfseries\color{navy}}{}{0pt}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\color{navy}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{dim}PLPDI \textbar\ Design Your Own Language}
+\fancyhead[R]{\footnotesize\color{dim}RefIMP -- formative draft}
+\fancyfoot[C]{\footnotesize\color{dim}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Eval}[4]{\langle #1,#2,#3\rangle\Downarrow(#4)}
+\newcommand{\EJud}[4]{\langle #1,#2,#3\rangle\Downarrow(#4)}
+\newcommand{\RefInt}{\mathsf{Ref}\,\mathsf{Int}}
+\newcommand{\Int}{\mathsf{Int}}
+\newcommand{\Bool}{\mathsf{Bool}}
+\newcommand{\newop}{\mathsf{new}}
+\newcommand{\look}{\mathsf{lookup}}
+\newcommand{\declare}{\mathsf{declare}}
+\newcommand{\update}{\mathsf{update}}
+\newcommand{\push}{\mathsf{push}}
+\newcommand{\pop}{\mathsf{pop}}
+\newcommand{\dom}{\operatorname{dom}}
+\newcommand{\reff}[1]{\mathsf{ref}(#1)}
+\newcommand{\St}[5]{\langle #1,#2,#3\rangle\Downarrow_{s}(#4,#5)}
+\newcommand{\Seq}[5]{\langle #1,#2,#3\rangle\Downarrow_{*}(#4,#5)}
+\lstdefinelanguage{RefIMP}{
+  morekeywords={program,let,Int,Bool,Ref,new,while,if,else,return,true,false},
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]" 
+}
+\lstset{basicstyle=\ttfamily\footnotesize,keywordstyle=\color{accent}\bfseries,
+    commentstyle=\color{dim},frame=single,framerule=0.25pt,rulecolor=\color{light},
+    backgroundcolor=\color{light},columns=fullflexible,keepspaces=true,
+    aboveskip=5pt,belowskip=5pt,showstringspaces=false}
+\begin{document}
+{\fontsize{19}{22}\selectfont\bfseries\color{navy} RefIMP: An IMP Language with References}\par
+\vspace{2pt}
+{\small\color{accent}\bfseries FORMATIVE REPORT DRAFT \textbar\ 5 NOVEMBER 2026 \textbar\ NOT A FINAL SUBMISSION}\par
+\vspace{4pt}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\textbf{Student:} & [Your name] \qquad \textbf{Student ID:} [Your ID] \\
+\textbf{Git repository:} & [Add accessible GitLab/GitHub repository URL] \\
+\textbf{Commit hash:} & [Add the commit to be assessed at final submission]\\
+\end{tabularx}
+\vspace{-4pt}
+\section{1. Informal language design}
+RefIMP extends the imperative language IMP studied in the module. It retains integer arithmetic, mutable variables, conditionals and \code{while} loops, but adds \emph{lexically scoped local variables} and \emph{dynamically allocated references to integers}. Unlike basic IMP, which uses named storage locations directly, RefIMP distinguishes a stack of variable-binding frames from a heap of allocated integer cells. Multiple variables can hold the same reference, so mutations through one name are observable through another (aliasing).
+
+The language is intentionally small: there are no functions, manual deallocation or garbage collection, and only integer references (not references to references). Expressions may allocate memory, so they are evaluated left-to-right. A proposed static type system distinguishes \(\Int\), \(\Bool\) and \(\RefInt\). The full assignment will accept plain-text source files; the current formative prototype executes manually constructed abstract syntax trees (ASTs).
+
+\section{2. Formal abstract syntax}
+Let \(n\in\mathbb Z\), \(x\) range over variable identifiers, and \(k,m\ge0\). Source syntax uses braces and semicolons; the following is abstract syntax (so \(S\) is a list of statements).
+\[
+\begin{array}{rcl@{\qquad}l}
+T &::=& \Int \mid \Bool \mid \RefInt & \text{types}\\[2pt]
+e &::=& n\mid\mathsf{true}\mid\mathsf{false}\mid x\mid e+e\mid e-e\mid e*e &\\[-1pt]
+  &\mid& e\leq e\mid e==e\mid\newop(e)\mid *e & \text{expressions}\\[2pt]
+s &::=& \mathsf{let}\ x:T=e\mid x:=e\mid *e:=e \mid B &\\[-1pt]
+  &\mid& \mathsf{if}\ e\ \mathsf{then}\ B\ \mathsf{else}\ B\mid \mathsf{while}\ e\ \mathsf{do}\ B &\text{statements}\\[2pt]
+B &::=& \{S\} \quad\text{where } S::=[]\mid s::S & \text{block and sequences}\\[2pt]
+P &::=& \mathsf{program}(x_1,\ldots,x_m)\ \{S;\ \mathsf{return}\ e\} & \text{whole program}
+\end{array}
+\]
+All program inputs are natural numbers interpreted as integers; the final returned expression must have type \(\Int\). A \code{return} is allowed only in the final position, avoiding early-return control flow. A \(\RefInt\) value is created only by \(\newop\), not by arbitrary address literals.
+
+\section{3. Distinctive example: aliasing}
+\begin{lstlisting}[language=RefIMP]
+program(m, n) {
+    let p: Ref Int = new(m);
+    let q: Ref Int = p;
+    *q := *q + n;
+    return *p;
+}
+\end{lstlisting}
+For inputs \(m=5,n=7\), this returns \(12\). Both \code{p} and \code{q} contain the same heap reference, so changing \code{*q} also changes the value subsequently observed through \code{*p}. The remaining required examples (addition, half, factorial, Fibonacci) are included in the draft repository as proposed source programs and as executable AST demos.
+
+\newpage
+\section{4. Operational semantics}
+Runtime values are \(v::=n\mid\mathsf{true}\mid\mathsf{false}\mid\reff{\ell}\). The \emph{environment} \(\rho\) is a nonempty stack of finite variable-to-value frames; \(\look(\rho,x)\) uses the nearest binding. \(\declare\) inserts into the current frame, \(\update\) modifies the nearest binding, and \(\push/\pop\) enter/leave a scope. The \emph{heap} \(H:\mathsf{Loc}\rightharpoonup\mathbb Z\) maps allocated locations to integers. Allocation chooses \(\ell=\min(\mathbb N\setminus\dom(H))\), and there is no deallocation.
+
+Expression evaluation is \(\langle e,\rho,H\rangle\Downarrow(v,H')\); execution of a statement is \(\langle s,\rho,H\rangle\Downarrow_s(\rho',H')\). The key rules below give the distinctive reference behaviour:
+\begin{gather*}
+\frac{\langle e,\rho,H\rangle\Downarrow(n,H_1)\quad \ell=\min(\mathbb N\setminus\dom(H_1))}
+     {\langle \newop(e),\rho,H\rangle\Downarrow(\reff{\ell},H_1[\ell\mapsto n])}
+\quad\textsc{New}\\[11pt]
+\frac{\langle e,\rho,H\rangle\Downarrow(\reff{\ell},H_1)\quad H_1(\ell)=n}
+     {\langle *e,\rho,H\rangle\Downarrow(n,H_1)}
+\quad\textsc{Read}\\[11pt]
+\frac{\langle e_1,\rho,H\rangle\Downarrow(\reff{\ell},H_1)\quad
+      \langle e_2,\rho,H_1\rangle\Downarrow(n,H_2)}
+     {\langle *e_1:=e_2,\rho,H\rangle\Downarrow_s(\rho,H_2[\ell\mapsto n])}
+\quad\textsc{Write}
+\end{gather*}
+The second expression in \textsc{Write} observes the heap produced by the first. Similarly, binary arithmetic/comparisons evaluate the left operand before the right. The usual rules for literals, variables, declarations, assignment, sequencing, blocks, branching and loops are listed in the appendix. We assume well-typed programs and valid declared-variable lookups for these rules.
+
+\section{5. Proposed static typing}
+Write \(\Gamma\vdash e:T\) for ``expression \(e\) has type \(T\)'' in a lexical type environment \(\Gamma\). Representative rules are:
+\[
+\frac{\Gamma\vdash e:\Int}{\Gamma\vdash\newop(e):\RefInt}\quad\textsc{T-New}
+\qquad
+\frac{\Gamma\vdash e:\RefInt}{\Gamma\vdash *e:\Int}\quad\textsc{T-Read}
+\]
+A heap write requires \(\Gamma\vdash e_1:\RefInt\) and \(\Gamma\vdash e_2:\Int\); a condition in \code{if}/\code{while} must be \(\Bool\); assignments must preserve the declared variable type. Thus \code{*p := true} is rejected if \code{p : Ref Int}. This checker is \emph{planned}, not yet implemented in the AST prototype.
+
+\section{6. Implementation and scope of the formative draft}
+The C++17 AST interpreter currently implements scopes, arithmetic/comparisons, loops, allocation, reading and heap writes. It runs five preconstructed demonstrations from the command line and has basic automated tests. The \code{.refimp} example files show the intended text syntax; \emph{the prototype does not yet parse them}. Later work will implement lexing, recursive-descent parsing, the type checker, error reporting and integration tests. The interpreter mirrors the above big-step rules: expression evaluation returns a value while updating the heap, and each statement updates the runtime state.
+
+\textbf{Literature review (extended module; planned):} I intend to read Jung et al., \emph{Safe Systems Programming in Rust: The Promise and the Challenge} (CACM, 2020), suggested in the brief, and discuss the contrast between RefIMP's unrestricted aliasing and Rust's approach to memory safety. The required 2--3 paragraph review will be written after reading the paper; it is not represented as completed here.
+
+\textbf{AI use and collaboration (draft disclosure):} ChatGPT assisted with brainstorming, the initial grammar and semantics, and preparation of the prototype/report draft. I will verify and revise the work and must be able to defend every rule and design choice. \textbf{Collaboration with students:} [Complete truthfully before submitting.]
+
+\newpage
+\appendix
+\section*{Appendix A. Remaining big-step rules (working specification)}
+\vspace{-3pt}
+\textbf{Expressions.} Values of literal forms and variables do not change the heap; \(\odot\in\{+,-,*,\leq,==\}\) with \(\delta_{\odot}\) the corresponding integer operation or comparison.
+\begin{align*}
+&\frac{}{\langle n,\rho,H\rangle\Downarrow(n,H)}\ \textsc{Int}
+\qquad\frac{}{\langle b,\rho,H\rangle\Downarrow(b,H)}\ \textsc{Bool}\quad(b\in\{\mathsf{true},\mathsf{false}\})\\[10pt]
+&\frac{\look(\rho,x)=v}{\langle x,\rho,H\rangle\Downarrow(v,H)}\ \textsc{Var}\\[9pt]
+&\frac{\langle e_1,\rho,H\rangle\Downarrow(n_1,H_1)\quad
+\langle e_2,\rho,H_1\rangle\Downarrow(n_2,H_2)}
+{\langle e_1\odot e_2,\rho,H\rangle\Downarrow(\delta_\odot(n_1,n_2),H_2)}\ \textsc{Bin}
+\end{align*}
+\textbf{Statements.} The rules assume the declared variable exists for assignment and does not already exist in the current frame for declaration; the runtime value matches the declared type.
+\begin{align*}
+&\frac{\langle e,\rho,H\rangle\Downarrow(v,H_1)}
+{\langle\mathsf{let}\ x:T=e,\rho,H\rangle\Downarrow_s(\declare(\rho,x,v),H_1)}\ \textsc{Let}\\[10pt]
+&\frac{\langle e,\rho,H\rangle\Downarrow(v,H_1)}
+{\langle x:=e,\rho,H\rangle\Downarrow_s(\update(\rho,x,v),H_1)}\ \textsc{Assign}\\[10pt]
+&\frac{}{\langle [],\rho,H\rangle\Downarrow_*(\rho,H)}\ \textsc{Empty}\\[9pt]
+&\frac{\langle s,\rho,H\rangle\Downarrow_s(\rho_1,H_1)\quad
+\langle S,\rho_1,H_1\rangle\Downarrow_*(\rho_2,H_2)}
+{\langle s::S,\rho,H\rangle\Downarrow_*(\rho_2,H_2)}\ \textsc{Seq}\\[10pt]
+&\frac{\langle S,\push(\rho),H\rangle\Downarrow_*(\rho_1,H_1)}
+{\langle\{S\},\rho,H\rangle\Downarrow_s(\pop(\rho_1),H_1)}\ \textsc{Block}
+\end{align*}
+\textbf{Conditionals and loops.} Note that the guard can change the heap when evaluating subexpressions containing \(\newop\).
+\begin{align*}
+&\frac{\langle e,\rho,H\rangle\Downarrow(\mathsf{true},H_1)\quad
+\langle B_1,\rho,H_1\rangle\Downarrow_s(\rho_1,H_2)}
+{\langle\mathsf{if}\ e\ \mathsf{then}\ B_1\ \mathsf{else}\ B_2,\rho,H\rangle\Downarrow_s(\rho_1,H_2)}\ \textsc{If-T}\\[11pt]
+&\frac{\langle e,\rho,H\rangle\Downarrow(\mathsf{false},H_1)\quad
+\langle B_2,\rho,H_1\rangle\Downarrow_s(\rho_1,H_2)}
+{\langle\mathsf{if}\ e\ \mathsf{then}\ B_1\ \mathsf{else}\ B_2,\rho,H\rangle\Downarrow_s(\rho_1,H_2)}\ \textsc{If-F}\\[11pt]
+&\frac{\langle e,\rho,H\rangle\Downarrow(\mathsf{false},H_1)}
+{\langle\mathsf{while}\ e\ \mathsf{do}\ B,\rho,H\rangle\Downarrow_s(\rho,H_1)}\ \textsc{While-F}\\[11pt]
+&\frac{\langle e,\rho,H\rangle\Downarrow(\mathsf{true},H_1)\quad
+\langle B,\rho,H_1\rangle\Downarrow_s(\rho_1,H_2)\quad
+\langle\mathsf{while}\ e\ \mathsf{do}\ B,\rho_1,H_2\rangle\Downarrow_s(\rho_2,H_3)}
+{\langle\mathsf{while}\ e\ \mathsf{do}\ B,\rho,H\rangle\Downarrow_s(\rho_2,H_3)}\ \textsc{While-T}
+\end{align*}
+\textbf{Whole-program evaluation.} Let \(\rho_0\) be the initial frame containing integer inputs \(x_i\mapsto n_i\), and let \(H_0=\varnothing\). For \(P=\mathsf{program}(x_1,\dots,x_m)\{S;\mathsf{return}\ e\}\):
+\[
+\frac{\langle S,\rho_0,H_0\rangle\Downarrow_*(\rho_1,H_1)\quad
+\langle e,\rho_1,H_1\rangle\Downarrow(n,H_2)}{P(n_1,\ldots,n_m)\Downarrow n}\quad\textsc{Program}.
+\]
+\end{document}
