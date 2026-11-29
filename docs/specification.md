@@ -20,7 +20,7 @@ Unary      ::= "!" Unary | "-" Unary | Primary
 Primary    ::= INTEGER | "true" | "false" | ID | "new" "(" Expr ")" | "(" Expr ")"
 ```
 
-Unquoted braces mean repetition; brackets mean optional. Arithmetic repetitions fold left. Unary minus desugars to subtraction from zero. Comparisons are non-associative. Identifiers match `[a-zA-Z_][a-zA-Z0-9_]*`; integers match `[0-9]+`; whitespace and `//` comments are ignored. The lexer matches multi-character operators before single-character prefixes. Keywords are recognised after scanning whole identifiers. Integer lexemes are not converted until parsing; the future parser must specify its range policy, including the minimum signed integer literal.
+Unquoted braces mean repetition; brackets mean optional. Arithmetic repetitions fold left. Unary minus desugars to subtraction from zero. Comparisons are non-associative. Identifiers match `[a-zA-Z_][a-zA-Z0-9_]*`; integers match `[0-9]+`; whitespace and `//` comments are ignored. The lexer matches multi-character operators before single-character prefixes. Keywords are recognised after scanning whole identifiers. Integer lexemes are converted during parsing. Positive literals must fit signed 64-bit integers; the magnitude 9223372036854775808 is accepted only directly after unary minus (including leading zeros), producing the minimum signed integer. Other unary minus expressions desugar to subtraction from zero.
 
 ## Big-step operational semantics
 

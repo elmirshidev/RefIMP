@@ -33,11 +33,9 @@ inline std::vector<Token> lex(const std::string& source) {
     };
     std::vector<Token> result;
     std::size_t i=0, line=1, column=1;
-    
     auto advance = [&]() { char c=source[i++]; if (c=='\r') { ++line; column=1; }
         else if (c=='\n') { if (i<2 || source[i-2]!='\r') ++line; column=1; }
         else ++column; };
-    
     while (i<source.size()) {
         char c=source[i];
         if (c==' ' || c=='\t' || c=='\r' || c=='\n') { advance(); continue; }
