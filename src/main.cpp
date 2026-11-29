@@ -52,12 +52,28 @@ Program alias_program() {
     }, node<Deref>(V("p"))};
 }
 
+// Convert one command-line argument to a program input. Only plain decimal
+// digits are accepted (no sign, spaces or other characters), so every input
+// is a natural number; it must also fit in a signed 64-bit integer.
+std::int64_t parseInput(const std::string& text) {
+    if (!text.empty() && text[0] == '-') throw std::runtime_error("inputs must be natural numbers: " + text);
+    if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos)
+        throw std::runtime_error("input is not a natural number: '" + text + "'");
+    try {
+        return std::stoll(text);
+    } catch (const std::out_of_range&) {
+        throw std::runtime_error("input is too large for a signed 64-bit integer: " + text);
+    }
+}
+
 // The single entry point for execution, used by both source files and the
 // named legacy demos. Type checking happens first, so an ill-typed program
 // is rejected before any statement runs or any heap cell is allocated.
 std::int64_t run(const Program& program, const std::vector<std::int64_t>& args) {
     checkProgram(program);
-    if (program.inputs.size() != args.size()) throw std::runtime_error("wrong number of inputs");
+    if (program.inputs.size() != args.size())
+        throw std::runtime_error("wrong number of inputs: expected " + std::to_string(program.inputs.size()) +
+                                 ", got " + std::to_string(args.size()));
     State state;
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (args[i] < 0) throw std::runtime_error("inputs must be natural numbers");
@@ -98,13 +114,7 @@ int main(int argc, char** argv) {
             program = Parser(lex(buffer.str())).parseProgram();
         }
         std::vector<std::int64_t> args;
-        for (int i = 2; i < argc; ++i) {
-            std::string text = argv[i];
-            std::size_t used = 0;
-            std::int64_t n = std::stoll(text, &used, 10);
-            if (used != text.size()) throw std::runtime_error("input is not an integer: " + text);
-            args.push_back(n);
-        }
+        for (int i = 2; i < argc; ++i) args.push_back(parseInput(argv[i]));
         std::cout << run(program, args) << '\n';
     } catch (const std::exception& ex) {
         std::cerr << "RefIMP error: " << ex.what() << '\n';

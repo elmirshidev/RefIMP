@@ -155,9 +155,15 @@ class Parser {
         }
         if (at(K::LBrace)) return parseBlock();
 
+        // The top-level loop in parseProgram stops at `return`, so reaching
+        // one here means it is nested inside a block, branch or loop.
+        if (at(K::Return)) error(peek(), "return is only allowed once, at the end of the program");
+
         // The only assignment form writes to a reference. Whether the
         // operands have the required types is checked later, not here.
         E target = parseExpression();
+        // Help users who expect direct variable assignment, which RefIMP removed.
+        if (at(K::Equal)) error(peek(), "'=' is only used in let; write to a reference with ':='");
         expect(K::Assign);
         E rhs = parseExpression();
         expect(K::Semicolon);
