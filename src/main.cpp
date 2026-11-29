@@ -1,5 +1,4 @@
-// RefIMP v0.2: source parser and AST interpreter.
-// Static type checking is the next milestone.
+// RefIMP v0.2: lexer, parser, static type checker and AST interpreter.
 // Build: g++ -std=c++17 -Wall -Wextra -pedantic -O2 src/main.cpp -o refimp-ast
 #include <cstdint>
 #include <cstdlib>
@@ -18,6 +17,7 @@
 
 #include "ast.hpp"
 #include "parser.hpp"
+#include "typechecker.hpp"
 
 Program add_program() {
     return {{"m", "n"}, {}, plus(V("m"), V("n"))};
@@ -52,7 +52,11 @@ Program alias_program() {
     }, node<Deref>(V("p"))};
 }
 
+// The single entry point for execution, used by both source files and the
+// named legacy demos. Type checking happens first, so an ill-typed program
+// is rejected before any statement runs or any heap cell is allocated.
 std::int64_t run(const Program& program, const std::vector<std::int64_t>& args) {
+    checkProgram(program);
     if (program.inputs.size() != args.size()) throw std::runtime_error("wrong number of inputs");
     State state;
     for (std::size_t i = 0; i < args.size(); ++i) {

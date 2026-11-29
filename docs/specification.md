@@ -46,9 +46,42 @@ Expression judgement `(e,rho,H) => (v,H')`; statement judgement `(s,rho,H) =>s (
 
 Mathematical arithmetic is over integers; the prototype restricts integers to signed 64-bit values with explicit overflow errors. Nontermination has no finite big-step derivation.
 
-## Proposed static typing (not implemented yet)
+## Static typing (implemented in `src/typechecker.hpp`)
 
-Typing context Gamma is a stack of variable-to-type maps. Constants infer Int or Bool; variables infer their nearest binding type. Arithmetic requires two Int operands and returns Int. Comparisons require two Int operands and return Bool. NEW requires Int and returns Ref Int. READ requires Ref Int and returns Int. LET infers initializer type before adding a new current-frame binding; WRITE requires Ref Int on left and Int on right. SKIP leaves Gamma unchanged. Sequences thread Gamma, blocks push/pop a frame. IF and WHILE require Bool conditions and check their bodies as blocks; outer Gamma remains unchanged. Parameters are distinct Int bindings and final expression must infer Int. No unification is needed for these monomorphic types.
+Every program is type checked after parsing and before execution. The checker uses only types: it never evaluates expressions, allocates cells or runs loops, so it also checks untaken branches and loop bodies that never execute.
+
+Typing context Gamma is a stack of frames mapping names to types (Int, Bool, Ref Int). It has the same shape as the runtime environment rho but holds types, not values, and is a separate data structure. lookup(Gamma,x) finds the innermost binding; declare(Gamma,x,T) adds x to the top frame and requires x not already in that frame; push/pop add and remove a frame.
+
+Judgements: `Gamma |- e : T` (expression e has type T), `Gamma |- s => Gamma'` (statement s is well typed and produces context Gamma'), `Gamma |- S =>* Gamma'` for sequences, and `|- P ok` for programs.
+
+```
+T-INT    Gamma |- n : Int                T-BOOL   Gamma |- true : Bool, Gamma |- false : Bool
+T-VAR    lookup(Gamma,x) = T  ==>  Gamma |- x : T
+T-ARITH  Gamma |- e1 : Int,  Gamma |- e2 : Int  ==>  Gamma |- e1 op e2 : Int    (op in + - *)
+T-CMP    Gamma |- e1 : Int,  Gamma |- e2 : Int  ==>  Gamma |- e1 op e2 : Bool   (op in <= ==)
+T-NEW    Gamma |- e : Int      ==>  Gamma |- new(e) : Ref Int
+T-READ   Gamma |- e : Ref Int  ==>  Gamma |- !e : Int
+
+T-LET    Gamma |- e : T,  x not in dom(top(Gamma))  ==>  Gamma |- let x = e  =>  declare(Gamma,x,T)
+T-WRITE  Gamma |- e1 : Ref Int,  Gamma |- e2 : Int  ==>  Gamma |- e1 := e2  =>  Gamma
+T-SKIP   Gamma |- skip  =>  Gamma
+T-EMPTY  Gamma |- []  =>*  Gamma
+T-SEQ    Gamma |- s => Gamma1,  Gamma1 |- S =>* Gamma2  ==>  Gamma |- s::S  =>*  Gamma2
+T-BLOCK  push(Gamma) |- S =>* Gamma1  ==>  Gamma |- {S}  =>  Gamma
+T-IF     Gamma |- e : Bool,  Gamma |- B1 => Gamma1,  Gamma |- B2 => Gamma2  ==>  Gamma |- if e then B1 else B2  =>  Gamma
+T-WHILE  Gamma |- e : Bool,  Gamma |- B => Gamma1  ==>  Gamma |- while e do B  =>  Gamma
+T-PROG   x1..xm distinct,  Gamma0 = [{x1:Int,...,xm:Int}],  Gamma0 |- S =>* Gamma1,  Gamma1 |- e : Int
+         ==>  |- program(x1,...,xm) { S; return e } ok
+```
+
+Notes:
+
+- No annotations are needed. Each expression form has exactly one possible type, determined by its syntax and the types of its variables, so types are computed bottom-up. Parameters are always Int. There are no functions, so there are no unknown types and no unification (unlike Hindley-Milner inference in lectures).
+- T-LET types the initializer in the old Gamma, so `let x = x + 1;` refers to an outer x and fails if there is none. Shadowing an outer name is allowed, even with a different type.
+- `==` and `<=` take integers only: there is no Bool or reference equality.
+- T-IF checks both branches and T-WHILE checks the body once, whatever the condition's runtime value. T-BLOCK discards the block's frame, so block-local names never escape. Statements other than `let` leave Gamma unchanged.
+- Being well typed does not guarantee termination or the absence of 64-bit overflow; those remain possible at run time. Runtime type checks in `ast.hpp` remain as defensive guards.
+- Diagnostics start with `type error:`. AST nodes have no source positions, so messages quote the offending expression (binary expressions fully parenthesised; `-e` shown as `(0 - e)`) rather than a line number.
 
 ## Feedback addressed
 
